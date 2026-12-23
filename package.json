@@ -1,0 +1,13 @@
+{
+  "name": "lagos-voice-booking-agent",
+  "private": true,
+  "scripts": {
+    "sim": "node simulator/cli.js",
+    "test": "node --test",
+    "start": "node src/server.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}
