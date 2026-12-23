@@ -39,7 +39,7 @@ export function twiml(host) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Connect>
-    <ConversationRelay url="wss://${xmlEscape(host)}/relay" welcomeGreeting="${xmlEscape(WELCOME_GREETING)}" language="en-US" ttsProvider="ElevenLabs" voice="cgSgspJ2msm6clMCkdW9" transcriptionProvider="Deepgram" speechModel="flux-general-en" hints="knotless braids, wig install, manicure, pedicure, Adaeze Beauty Studio, Lekki, naira, braids" dtmfDetection="true" interruptible="any" />
+    <ConversationRelay url="wss://${xmlEscape(host)}/relay" welcomeGreeting="${xmlEscape(WELCOME_GREETING)}" language="en-US" ttsProvider="ElevenLabs" voice="sBOOpM6ICWiYIpG41Nur-v4" transcriptionProvider="Deepgram" speechModel="flux-general-en" hints="knotless braids, wig install, manicure, pedicure, Adaeze Beauty Studio, Lekki, naira, braids" dtmfDetection="true" interruptible="any" />
   </Connect>
 </Response>`;
 }
