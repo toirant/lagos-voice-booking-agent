@@ -37,3 +37,25 @@ export function bookAppointment({ serviceId, date, time, name, phone }) {
 }
 
 export { business };
+
+// Confirmation stub: records what WOULD be sent. No real WhatsApp/SMS is
+// sent yet; that wiring (sandbox/template) is a later, separately approved
+// step. Never claim a message was delivered from this stub.
+export const confirmations = [];
+
+export function sendConfirmation({ bookingId, phone, channel = 'whatsapp' } = {}) {
+  const booking = bookings.find(b => b.id === bookingId);
+  if (!booking) return { ok: false, error: 'unknown_booking' };
+  const service = business.services.find(s => s.id === booking.serviceId);
+  const record = {
+    bookingId,
+    phone: phone || booking.phone,
+    channel,
+    status: 'stub_queued_not_sent',
+    message:
+      `Hello ${booking.name}, your ${service.name} at ${business.name} is booked ` +
+      `for ${booking.date} at ${booking.time}. Reference ${booking.id}.`,
+  };
+  confirmations.push(record);
+  return { ok: true, confirmation: record };
+}

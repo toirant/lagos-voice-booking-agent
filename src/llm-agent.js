@@ -5,7 +5,7 @@
 // tool call is refused unless (a) the session has a pending confirmation
 // summary that was read back to the caller, AND (b) the caller's latest
 // message is an explicit affirmative.
-import { business, listServices, checkAvailability, bookAppointment } from './tools.js';
+import { business, listServices, checkAvailability, bookAppointment, sendConfirmation, bookings } from './tools.js';
 import { chatCompletion } from './llm.js';
 
 export const toolDefinitions = [
@@ -53,10 +53,31 @@ export const toolDefinitions = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'send_confirmation',
+      description:
+        'Queue the confirmation message for a completed booking. Call this right after ' +
+        'book_appointment succeeds, with the booking id it returned.',
+      parameters: {
+        type: 'object',
+        properties: {
+          bookingId: { type: 'string', description: 'Booking id from book_appointment, e.g. BK-1' },
+          phone: { type: 'string', description: "Caller's phone number" },
+        },
+        required: ['bookingId'],
+        additionalProperties: false,
+      },
+    },
+  },
 ];
 
-export function systemPrompt() {
+export function systemPrompt(now = new Date()) {
+  const today = now.toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+  const weekday = now.toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'long' });
   return [
+    `Today is ${weekday}, ${today} (Lagos time). Resolve relative days like "this Saturday" from this date; never guess a date in the past.`,
     `You are the AI receptionist for ${business.name}, a salon in ${business.area}.`,
     `Open Monday to Saturday, ${business.hours.open} to ${business.hours.close}. Closed Sunday.`,
     'You are on a phone call. Keep every reply short and voice-friendly: one or two sentences, no lists, no markdown, no emojis.',
@@ -64,6 +85,8 @@ export function systemPrompt() {
     'Always say prices in spoken naira form exactly as the tool gives them (for example "thirty-five thousand naira"), never as digits.',
     'To book, collect: service, date, time, caller name, and phone number. Ask for one thing at a time.',
     'Before booking, read back a short summary (service, date, time, name, price) and ask the caller to confirm. Only call book_appointment after they explicitly say yes.',
+    'After book_appointment succeeds, call send_confirmation with the booking id, then tell the caller their reference and that a confirmation message is on its way.',
+    'Callers have Nigerian accents and speech recognition mishears words (for example "knotless" may arrive as "Nautilus" or "not less"). If a requested service sounds close to one on the menu, assume that service and confirm it warmly ("Knotless braids, abi?") instead of saying you do not offer it. Never refuse a near-miss of a real service.',
     'If the caller asks for something you cannot do, say so plainly and offer to take a message for a callback. Never pretend to transfer the call.',
   ].join('\n');
 }
@@ -74,6 +97,7 @@ export function newLlmSession() {
     // Set when a booking summary has been read back and we await a yes.
     pendingConfirmation: null,
     lastUserText: '',
+    turn: 0,
   };
 }
 
@@ -83,7 +107,8 @@ export function isAffirmative(text) {
 }
 
 // Does this assistant reply read back a summary and ask to confirm?
-const CONFIRM_ASK = /(please confirm|shall i book|should i book|confirm[:?]|is that (correct|right|okay|ok)\?|say yes)/i;
+const CONFIRM_ASK = /(please confirm|(shall|should) i (book|go ahead)|let me confirm|confirm[:?]|is that (correct|right|okay|ok)\?|say yes)/i;
+const SUCCESS_CLAIM = /\b(booked|booking is confirmed|appointment is (all )?booked|reference( number)? is)\b/i;
 
 function summarize(args) {
   const s = listServices().find(x => x.id === args.serviceId);
@@ -99,10 +124,10 @@ function runTool(session, name, args) {
       return { date: args.date, availableTimes: checkAvailability(args.date) };
     case 'book_appointment': {
       // Hard guardrail: pending summary + explicit yes, enforced here.
-      if (!session.pendingConfirmation || !isAffirmative(session.lastUserText)) {
+      if (!session.pendingConfirmation || session.pendingConfirmation.armedTurn >= session.turn || !isAffirmative(session.lastUserText)) {
         // Record what would be booked so the summary can be read back;
         // the caller must still say yes on a later turn.
-        session.pendingConfirmation = { args, summary: summarize(args) };
+        session.pendingConfirmation = { args, summary: summarize(args), armedTurn: session.turn };
         return {
           ok: false,
           error: 'confirmation_required',
@@ -115,6 +140,8 @@ function runTool(session, name, args) {
       if (result.ok) session.pendingConfirmation = null;
       return result;
     }
+    case 'send_confirmation':
+      return sendConfirmation(args);
     default:
       return { ok: false, error: `unknown_tool:${name}` };
   }
@@ -124,6 +151,7 @@ function runTool(session, name, args) {
 // opts: { env, fetchImpl, timeoutMs } passed through to the LLM client.
 export async function respondLlm(session, text, opts = {}) {
   const userText = String(text || '').trim();
+  session.turn += 1;
   session.lastUserText = userText;
   // A non-affirmative reply to a pending summary cancels that summary;
   // the model must read back a fresh one before booking.
@@ -131,6 +159,8 @@ export async function respondLlm(session, text, opts = {}) {
     session.pendingConfirmation = null;
   }
   session.messages.push({ role: 'user', content: userText });
+  const bookingsAtTurnStart = bookings.length;
+  let nudged = false;
 
   for (let step = 0; step < 6; step++) {
     const { message } = await chatCompletion(
@@ -145,7 +175,20 @@ export async function respondLlm(session, text, opts = {}) {
       // If the model read back a summary asking for confirmation, arm the
       // guardrail so a following "yes" + book call is allowed.
       if (CONFIRM_ASK.test(reply) && !session.pendingConfirmation) {
-        session.pendingConfirmation = { args: null, summary: reply };
+        session.pendingConfirmation = { args: null, summary: reply, armedTurn: session.turn };
+      }
+      // Model claimed success without actually booking: force a real tool
+      // call once instead of letting the hallucination reach the caller.
+      if (!nudged && SUCCESS_CLAIM.test(reply) && bookings.length === bookingsAtTurnStart
+          && isAffirmative(userText)) {
+        nudged = true;
+        session.messages.push({
+          role: 'system',
+          content: 'You have NOT booked anything yet; no book_appointment call succeeded. ' +
+            'Call book_appointment now with the confirmed details, then send_confirmation, ' +
+            'then tell the caller the real reference.',
+        });
+        continue;
       }
       return reply;
     }

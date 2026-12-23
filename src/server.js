@@ -3,7 +3,7 @@
 // Protocol (Twilio docs, verified Dec 23 2026):
 //   POST /twiml  -> TwiML <Connect><ConversationRelay url="wss://HOST/relay"
 //                   welcomeGreeting=... language="en-US"
-//                   transcriptionProvider="Deepgram" dtmfDetection="true"
+//                   transcriptionProvider="Deepgram" speechModel="flux-general-en" hints="knotless braids, wig install, manicure, pedicure, Adaeze Beauty Studio, Lekki, naira, braids" dtmfDetection="true"
 //                   interruptible="any"/></Connect>
 //   WS /relay    <- {type:"setup", callSid, from, to, customParameters}
 //                <- {type:"prompt", voicePrompt, lang, last}
@@ -39,7 +39,7 @@ export function twiml(host) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Connect>
-    <ConversationRelay url="wss://${xmlEscape(host)}/relay" welcomeGreeting="${xmlEscape(WELCOME_GREETING)}" language="en-US" transcriptionProvider="Deepgram" dtmfDetection="true" interruptible="any" />
+    <ConversationRelay url="wss://${xmlEscape(host)}/relay" welcomeGreeting="${xmlEscape(WELCOME_GREETING)}" language="en-US" transcriptionProvider="Deepgram" speechModel="flux-general-en" hints="knotless braids, wig install, manicure, pedicure, Adaeze Beauty Studio, Lekki, naira, braids" dtmfDetection="true" interruptible="any" />
   </Connect>
 </Response>`;
 }

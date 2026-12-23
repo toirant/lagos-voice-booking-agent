@@ -37,7 +37,10 @@ async function callProvider(provider, { messages, tools }, { fetchImpl, timeoutM
       },
       body: JSON.stringify({
         model: provider.model,
-        messages,
+        // Gemini adds extra_content (thought signatures) Groq rejects.
+        messages: provider.name === 'groq'
+          ? messages.map(({ extra_content, ...m }) => m)
+          : messages,
         ...(tools?.length ? { tools, tool_choice: 'auto' } : {}),
       }),
       signal: controller.signal,

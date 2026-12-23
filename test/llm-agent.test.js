@@ -130,3 +130,69 @@ test('clear error when no API key is set', async () => {
     err => err instanceof LlmError && /GEMINI_API_KEY/.test(err.message)
   );
 });
+
+import { sendConfirmation, confirmations, bookAppointment } from '../src/tools.js';
+
+test('send_confirmation stub queues, does not send; unknown booking refused', () => {
+  assert.deepEqual(sendConfirmation({ bookingId: 'BK-9999' }), { ok: false, error: 'unknown_booking' });
+  const r = bookAppointment({ serviceId: 'pedicure', date: '2026-12-30', time: '12:00', name: 'Bola', phone: '08032222222' });
+  assert.ok(r.ok);
+  const before = confirmations.length;
+  const c = sendConfirmation({ bookingId: r.booking.id });
+  assert.ok(c.ok);
+  assert.equal(c.confirmation.status, 'stub_queued_not_sent');
+  assert.match(c.confirmation.message, /Pedicure/);
+  assert.equal(confirmations.length, before + 1);
+});
+
+test('loop calls send_confirmation after booking', async () => {
+  const args = { serviceId: 'manicure', date: '2026-12-31', time: '09:00', name: 'Tola', phone: '08033333333' };
+  const nextId = 'BK-' + (bookings.length + 1);
+  const fetchImpl = mockFetch([
+    toolCall('book_appointment', args),
+    say('Please confirm: manicure on 2026-12-31 at 09:00, for Tola, eight thousand naira. Say yes to book.'),
+    toolCall('book_appointment', args),
+    toolCall('send_confirmation', { bookingId: nextId, phone: args.phone }),
+    say(`Booked. Your reference is ${nextId}. A confirmation message is on its way.`),
+  ]);
+  const s = newLlmSession();
+  await respondLlm(s, 'manicure Thursday 9am, Tola, 08033333333', { env, fetchImpl });
+  const before = confirmations.length;
+  const reply = await respondLlm(s, 'yes', { env, fetchImpl });
+  assert.match(reply, /Booked/);
+  assert.equal(confirmations.length, before + 1);
+  assert.equal(confirmations.at(-1).bookingId, nextId);
+});
+
+test('same-turn book retry after refusal still refused (yes must be a later turn)', async () => {
+  const before = bookings.length;
+  const args = { serviceId: 'wig-install', date: '2027-01-04', time: '10:00', name: 'Ngozi', phone: '08034444444' };
+  const fetchImpl = mockFetch([
+    toolCall('book_appointment', args),   // refused: no summary yet
+    toolCall('book_appointment', args),   // same-turn retry: still refused
+    say('Please confirm: wig installation on 2027-01-04 at 10:00, for Ngozi, fifteen thousand naira. Say yes to book.'),
+  ]);
+  const s = newLlmSession();
+  // Even with "yes" as the current message, no summary was read back before it.
+  const reply = await respondLlm(s, 'yes book wig installation Monday 10am Ngozi 08034444444', { env, fetchImpl });
+  assert.match(reply, /Please confirm/);
+  assert.equal(bookings.length, before);
+});
+
+test('hallucinated booking success is forced into a real tool call', async () => {
+  const args = { serviceId: 'pedicure', date: '2027-01-05', time: '14:00', name: 'Zainab', phone: '08035555555' };
+  const nextId = 'BK-' + (bookings.length + 1);
+  const fetchImpl = mockFetch([
+    say('Let me confirm: pedicure on 2027-01-05 at 14:00, for Zainab, ten thousand naira. Shall I go ahead and book this?'),
+    say('All booked! Your reference is BK-999.'), // hallucination, no tool call
+    toolCall('book_appointment', args),
+    toolCall('send_confirmation', { bookingId: nextId }),
+    say(`Booked. Your reference is ${nextId}.`),
+  ]);
+  const s = newLlmSession();
+  await respondLlm(s, 'pedicure Tuesday 2pm Zainab 08035555555', { env, fetchImpl });
+  const before = bookings.length;
+  const reply = await respondLlm(s, 'yes', { env, fetchImpl });
+  assert.equal(bookings.length, before + 1);
+  assert.match(reply, new RegExp(nextId));
+});

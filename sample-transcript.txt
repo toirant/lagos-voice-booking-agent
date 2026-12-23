@@ -1,0 +1,11 @@
+Agent: Hello, thank you for calling Adaeze Beauty Studio in Lekki Phase 1, Lagos. I'm the AI receptionist. What would you like to do?
+Caller: Hi, abeg how much be knotless braids for una salon?
+Agent: Knotless braids cost thirty-five thousand naira. Would you like to book an appointment?
+Caller: Okay that works. Can I come this Saturday morning, like 10am? My name is Funmi.
+Agent: Ten o'clock is available this Saturday, December twenty-sixth. What is the best phone number to reach you on?
+Caller: My number is 0803 000 0000.
+Agent: Just to confirm, that's knotless braids for Funmi on Saturday, December twenty-sixth at 10:00 for thirty-five thousand naira. Shall I go ahead and book that?
+Caller: Yes, that is correct, please book it.
+Agent: Your booking reference is BK-1, and I have queued a confirmation message to your phone. We look forward to seeing you.
+Bookings: [{"id":"BK-1","serviceId":"knotless-braids","date":"2026-12-26","time":"10:00","name":"Funmi","phone":"0803 000 0000","priceNgn":35000}]
+Confirmations (stub, not sent): [{"bookingId":"BK-1","phone":"0803 000 0000","channel":"whatsapp","status":"stub_queued_not_sent","message":"Hello Funmi, your Knotless braids at Adaeze Beauty Studio is booked for 2026-12-26 at 10:00. Reference BK-1."}]

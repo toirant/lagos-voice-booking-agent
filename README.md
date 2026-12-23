@@ -41,22 +41,26 @@ for demo data, revisit before any real customer use.
 - `src/llm.js` — OpenAI-compatible chat client, plain `fetch`, no
   dependencies, timeout + one fallback attempt.
 - `src/llm-agent.js` — tool definitions (`list_services`,
-  `check_availability`, `book_appointment`), system prompt, and the booking
+  `check_availability`, `book_appointment`, `send_confirmation` stub —
+  queues the message, sends nothing yet), system prompt, and the booking
   guardrail enforced in code: a `book_appointment` call is refused unless a
   confirmation summary was read back to the caller AND the caller's latest
   message is an explicit affirmative (yes/yeah/correct/confirm/book it).
   A non-affirmative reply cancels the pending summary.
 - `simulator/cli.js` — terminal simulator, deterministic or `--llm`.
-- `test/` — 8 tests: deterministic flow (2) + mocked LLM tool round trips,
-  confirmation guardrail, provider fallback, missing-key error (6).
+- `test/` — 16 tests: deterministic flow, mocked LLM tool round trips,
+  confirmation guardrail (incl. same-turn retry + hallucinated-success
+  guards), provider fallback, Relay server.
 
 ## Status / next
 
-- Dec 21: deterministic core. Dec 23: LLM loop built and mock-tested;
-  live test pending a Gemini/Groq key from nero.
+- Dec 21: deterministic core. Dec 23: LLM loop built; live-verified the
+  same day against Gemini free tier via Muse's secure connector
+  (`node simulator/live-sample.mjs`, transcript in `sample-transcript.txt`).
+  Confirmation is a stub: queued, not sent.
 - $25 Twilio promo redeemed Dec 22: account Active, auto-recharge off.
-- Next: live LLM test once a key lands, then Conversation Relay WebSocket
-  server + US demo number (~$1.15 from the credit, nero approves purchase).
+- Next: US demo number (~$1.15 from the credit, nero approves purchase),
+  then a real Relay call; WhatsApp confirmation wiring after that.
 
 ## Conversation Relay server
 
