@@ -89,12 +89,18 @@ export function createServer(opts = {}) {
     async function handlePrompt(text) {
       if (call.busy) { call.queue.push(text); return; }
       call.busy = true;
+      const t0 = Date.now();
+      // Fill silence if the LLM is slow: short ack after 900ms.
+      const ack = setTimeout(() => sendText('One moment. ', false), 900);
       try {
         const reply = llmMode
           ? await respondLlm(call.llm, text, { env, fetchImpl: opts.fetchImpl })
           : respond(call.det, text);
+        clearTimeout(ack);
+        console.log(`[${call.callSid}] reply in ${Date.now() - t0}ms`);
         sendText(reply || 'Sorry, could you say that again?');
       } catch (err) {
+        clearTimeout(ack);
         console.error(`[${call.callSid}] agent error:`, err.message);
         sendText('Sorry, I am having a technical problem. Please try again in a moment.');
       } finally {
