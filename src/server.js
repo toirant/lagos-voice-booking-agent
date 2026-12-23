@@ -87,6 +87,14 @@ export function createServer(opts = {}) {
     };
 
     async function handlePrompt(text) {
+      // Caller ending the call: say goodbye and hang up, no ack filler,
+      // no queued turns after.
+      if (/\b(bye|goodbye|that'?s all|no thanks|i'?m done)\b/i.test(text) && !call.busy) {
+        call.queue.length = 0;
+        sendText('Thank you for calling Adaeze Beauty Studio. Goodbye!');
+        setTimeout(() => { try { ws.close(); } catch {} }, 2500);
+        return;
+      }
       if (call.busy) { call.queue.push(text); return; }
       call.busy = true;
       const t0 = Date.now();

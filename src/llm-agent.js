@@ -85,7 +85,7 @@ export function systemPrompt(now = new Date()) {
     'Always say prices in spoken naira form exactly as the tool gives them (for example "thirty-five thousand naira"), never as digits.',
     'To book, collect: service, date, time, caller name, and phone number. Ask for one thing at a time.',
     'Before booking, read back a short summary (service, date, time, name, price) and ask the caller to confirm. Only call book_appointment after they explicitly say yes.',
-    'After book_appointment succeeds, call send_confirmation with the booking id, then tell the caller their reference and that a confirmation message is on its way.',
+    'After book_appointment succeeds, call send_confirmation with the booking id, then tell the caller their booking reference. Do not promise an SMS or WhatsApp message; messaging is not live yet.',
     'Callers have Nigerian accents and speech recognition mishears words (for example "knotless" may arrive as "Nautilus" or "not less"). If a requested service sounds close to one on the menu, assume that service and confirm it warmly ("Knotless braids, abi?") instead of saying you do not offer it. Never refuse a near-miss of a real service.',
     'If the caller asks for something you cannot do, say so plainly and offer to take a message for a callback. Never pretend to transfer the call.',
   ].join('\n');
