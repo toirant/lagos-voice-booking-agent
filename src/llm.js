@@ -24,6 +24,16 @@ export function configuredProviders(env = process.env) {
   return PROVIDERS.filter(p => env[p.keyEnv]).map(p => ({ ...p, apiKey: env[p.keyEnv] }));
 }
 
+function stripExtraContent(value) {
+  if (Array.isArray(value)) return value.map(stripExtraContent);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).filter(([k]) => k !== 'extra_content')
+        .map(([k, v]) => [k, stripExtraContent(v)]));
+  }
+  return value;
+}
+
 async function callProvider(provider, { messages, tools }, { fetchImpl, timeoutMs }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -37,10 +47,9 @@ async function callProvider(provider, { messages, tools }, { fetchImpl, timeoutM
       },
       body: JSON.stringify({
         model: provider.model,
-        // Gemini adds extra_content (thought signatures) Groq rejects.
-        messages: provider.name === 'groq'
-          ? messages.map(({ extra_content, ...m }) => m)
-          : messages,
+        // Gemini adds extra_content (thought signatures, also nested in
+        // tool_calls) that Groq rejects; strip recursively for Groq.
+        messages: provider.name === 'groq' ? stripExtraContent(messages) : messages,
         ...(tools?.length ? { tools, tool_choice: 'auto' } : {}),
       }),
       signal: controller.signal,
