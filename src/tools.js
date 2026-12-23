@@ -38,11 +38,6 @@ export function bookAppointment({ serviceId, date, time, name, phone }) {
 
 export { business };
 
-// Confirmation stub: records what WOULD be sent. No real WhatsApp/SMS is
-// sent yet; that wiring (sandbox/template) is a later, separately approved
-// step. Never claim a message was delivered from this stub.
-export const confirmations = [];
-
 // WhatsApp confirmation via Twilio Sandbox (free, testing) or a registered
 // sender. Env-gated: without TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN it queues
 // only and reports sent:false, so the agent never promises a message that
