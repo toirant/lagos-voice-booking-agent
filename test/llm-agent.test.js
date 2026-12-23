@@ -133,15 +133,15 @@ test('clear error when no API key is set', async () => {
 
 import { sendConfirmation, confirmations, bookAppointment } from '../src/tools.js';
 
-test('send_confirmation stub queues, does not send; unknown booking refused', () => {
-  assert.deepEqual(sendConfirmation({ bookingId: 'BK-9999' }), { ok: false, error: 'unknown_booking' });
+test('send_confirmation queues without Twilio env, does not send; unknown booking refused', async () => {
+  assert.deepEqual(await sendConfirmation({ bookingId: 'BK-9999' }, {}), { ok: false, error: 'unknown_booking' });
   const r = bookAppointment({ serviceId: 'pedicure', date: '2026-12-30', time: '12:00', name: 'Bola', phone: '08032222222' });
   assert.ok(r.ok);
   const before = confirmations.length;
-  const c = sendConfirmation({ bookingId: r.booking.id });
+  const c = await sendConfirmation({ bookingId: r.booking.id }, {});
   assert.ok(c.ok);
-  assert.equal(c.confirmation.status, 'stub_queued_not_sent');
-  assert.match(c.confirmation.message, /Pedicure/);
+  assert.equal(c.sent, false);
+  assert.match(c.body, /Pedicure/);
   assert.equal(confirmations.length, before + 1);
 });
 

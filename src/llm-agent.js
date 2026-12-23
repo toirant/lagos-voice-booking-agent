@@ -85,7 +85,7 @@ export function systemPrompt(now = new Date()) {
     'Always say prices in spoken naira form exactly as the tool gives them (for example "thirty-five thousand naira"), never as digits.',
     'To book, collect: service, date, time, caller name, and phone number. Ask for one thing at a time.',
     'Before booking, read back a short summary (service, date, time, name, price) and ask the caller to confirm. Only call book_appointment after they explicitly say yes.',
-    'After book_appointment succeeds, call send_confirmation with the booking id, then tell the caller their booking reference. Do not promise an SMS or WhatsApp message; messaging is not live yet.',
+    'After book_appointment succeeds, call send_confirmation with the booking id, then tell the caller their booking reference. Only say a WhatsApp confirmation is on its way if send_confirmation returned sent true; otherwise just give the reference.',
     'Callers have Nigerian accents and speech recognition mishears words (for example "knotless" may arrive as "Nautilus" or "not less"). If a requested service sounds close to one on the menu, assume that service and confirm it warmly ("Knotless braids, abi?") instead of saying you do not offer it. Never refuse a near-miss of a real service.',
     'If the caller asks for something you cannot do, say so plainly and offer to take a message for a callback. Never pretend to transfer the call.',
   ].join('\n');
@@ -116,7 +116,7 @@ function summarize(args) {
   return `${service} on ${args.date} at ${args.time}, for ${args.name}, phone ${args.phone}`;
 }
 
-function runTool(session, name, args) {
+async function runTool(session, name, args) {
   switch (name) {
     case 'list_services':
       return listServices();
@@ -196,7 +196,7 @@ export async function respondLlm(session, text, opts = {}) {
     for (const call of toolCalls) {
       let args = {};
       try { args = JSON.parse(call.function.arguments || '{}'); } catch { /* keep {} */ }
-      const result = runTool(session, call.function.name, args);
+      const result = await runTool(session, call.function.name, args);
       session.messages.push({
         role: 'tool',
         tool_call_id: call.id,
