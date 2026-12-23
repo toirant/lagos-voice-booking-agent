@@ -1,19 +1,20 @@
 // OpenAI-compatible chat client. Plain fetch, no dependencies.
-// Primary: Gemini (free tier). Fallback: Groq (free tier), one attempt
+// Primary: Groq (free tier, fast; Gemini replies measured 4-10s Dec 23).
+// Fallback: Gemini (free tier), one attempt
 // if the primary fails (network error, timeout, or non-2xx).
 
 export const PROVIDERS = [
-  {
-    name: 'gemini',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/',
-    model: 'gemini-3.5-flash-lite',
-    keyEnv: 'GEMINI_API_KEY',
-  },
   {
     name: 'groq',
     baseUrl: 'https://api.groq.com/openai/v1',
     model: 'openai/gpt-oss-120b',
     keyEnv: 'GROQ_API_KEY',
+  },
+  {
+    name: 'gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+    model: 'gemini-3.5-flash-lite',
+    keyEnv: 'GEMINI_API_KEY',
   },
 ];
 

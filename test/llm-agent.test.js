@@ -102,11 +102,11 @@ test('isAffirmative accepts the agreed words only', () => {
   }
 });
 
-test('falls back to Groq when Gemini fails', async () => {
+test('falls back to Gemini when Groq fails', async () => {
   const urls = [];
   const fetchImpl = async url => {
     urls.push(url);
-    if (url.includes('googleapis')) {
+    if (url.includes('groq.com')) {
       return { ok: false, status: 429, text: async () => 'rate limited', json: async () => ({}) };
     }
     return {
@@ -119,7 +119,7 @@ test('falls back to Groq when Gemini fails', async () => {
     { messages: [{ role: 'user', content: 'hi' }] },
     { env: { GEMINI_API_KEY: 'x', GROQ_API_KEY: 'y' }, fetchImpl }
   );
-  assert.equal(provider, 'groq');
+  assert.equal(provider, 'gemini');
   assert.match(message.content, /fallback/);
   assert.equal(urls.length, 2);
 });
